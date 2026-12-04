@@ -14,6 +14,7 @@ from langchain_core.output_parsers import StrOutputParser
 COLLECTION_NAME = "constitution_cloud_light"
 EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
+
 # --- Инициализация ресурсов (кэшируется) ---
 @st.cache_resource(show_spinner="Загрузка модели эмбеддингов...")
 def get_embeddings():
@@ -65,6 +66,10 @@ def ensure_indexed(client, embeddings):
             st.error(f"Ошибка при индексации: {e}")
             return False
 
+print("=== APP STARTING ===")
+print(f"QDRANT_URL: {st.secrets.get('QDRANT_URL', 'NOT SET')[:30]}...")
+print(f"QDRANT_API_KEY: {'SET' if st.secrets.get('QDRANT_API_KEY') else 'NOT SET'}")
+print(f"GROQ_API_KEY: {'SET' if st.secrets.get('GROQ_API_KEY') else 'NOT SET'}")
 # --- Основной интерфейс ---
 st.set_page_config(page_title="Конституция РФ RAG", layout="wide")
 st.title("📖 RAG-система по Конституции РФ")
