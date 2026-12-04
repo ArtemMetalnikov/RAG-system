@@ -1,4 +1,6 @@
 
+--extra-index-url https://download.pytorch.org/whl/cpu
+
 streamlit
 qdrant-client
 langchain
@@ -9,7 +11,7 @@ langchain-text-splitters
 langchain-groq
 sentence-transformers==2.7.0
 transformers==4.41.2
-torch
+torch==2.5.1+cpu
 beautifulsoup4
 requests
 pydantic-settings
