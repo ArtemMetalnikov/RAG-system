@@ -11,8 +11,8 @@ from langchain_core.runnables import RunnablePassthrough
 from langchain_core.output_parsers import StrOutputParser
 
 # --- Настройки ---
-COLLECTION_NAME = "constitution_cloud"
-EMBEDDING_MODEL = "BAAI/bge-m3"
+COLLECTION_NAME = "constitution_cloud_light"
+EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
 # --- Инициализация ресурсов (кэшируется) ---
 @st.cache_resource(show_spinner="Загрузка модели эмбеддингов...")
