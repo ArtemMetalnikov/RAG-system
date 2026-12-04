@@ -1,0 +1,13 @@
+streamlit
+qdrant-client
+langchain
+langchain-community
+langchain-huggingface
+langchain-qdrant
+langchain-text-splitters
+langchain-groq
+sentence-transformers
+torch
+beautifulsoup4
+requests
+pydantic-settings
