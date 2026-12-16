@@ -100,7 +100,7 @@ def ensure_indexed(client, embeddings):
         st.write("Загружаю текст Конституции...")
 
         loader = WebBaseLoader(
-            "http://constitution.garant.ru/document/red_1/"
+            "http://www.constitution.ru"
         )
 
         docs = loader.load()
