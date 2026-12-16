@@ -64,7 +64,7 @@ def get_qdrant_client():
     return QdrantClient(
         url=st.secrets["QDRANT_URL"],
         api_key=st.secrets["QDRANT_API_KEY"],
-        timeout=30,
+        timeout=90,
         check_compatibility=False  # убирает предупреждение "Failed to obtain server version"
     )
 
