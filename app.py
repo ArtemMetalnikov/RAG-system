@@ -131,7 +131,8 @@ def ensure_indexed(client, embeddings):
         QdrantVectorStore.from_documents(
             documents=chunks,
             embedding=embeddings,
-            client=client,
+            url=st.secrets["QDRANT_URL"],
+            api_key=st.secrets["QDRANT_API_KEY"],
             collection_name=COLLECTION_NAME
         )
 
