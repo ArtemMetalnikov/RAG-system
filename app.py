@@ -1,5 +1,6 @@
-import streamlit as st
+import time
 
+import streamlit as st
 from qdrant_client import QdrantClient
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_groq import ChatGroq
@@ -23,10 +24,6 @@ st.write("Задайте вопрос, и система найдёт ответ
 
 # --- Настройки ---
 COLLECTION_NAME = "constitution_cloud_light"
-
-# ВАЖНО: эта модель должна совпадать с той, которой индексировали коллекцию.
-# Если коллекция создавалась с BAAI/bge-m3 — укажите её (размерность 1024).
-# Если с paraphrase-multilingual-MiniLM-L12-v2 — оставьте как есть (размерность 384).
 EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
 
@@ -58,14 +55,14 @@ def get_embeddings():
     )
 
 
-# --- Подключение к Qdrant ---
+# --- Подключение к Qdrant (только для чтения, кэшируется) ---
 @st.cache_resource(show_spinner="Подключение к Qdrant Cloud...")
 def get_qdrant_client():
     return QdrantClient(
         url=st.secrets["QDRANT_URL"],
         api_key=st.secrets["QDRANT_API_KEY"],
-        timeout=90,
-        check_compatibility=False  # убирает предупреждение "Failed to obtain server version"
+        timeout=60,
+        check_compatibility=False
     )
 
 
@@ -79,20 +76,24 @@ def get_llm():
     )
 
 
-# --- Проверка наличия коллекции (кэшируется, выполняется один раз) ---
+# --- Проверка наличия коллекции (создаёт новый клиент, не использует закэшированный) ---
 @st.cache_resource(show_spinner="Проверка коллекции в Qdrant...")
 def check_collection():
-    client = get_qdrant_client()
+    client = QdrantClient(
+        url=st.secrets["QDRANT_URL"],
+        api_key=st.secrets["QDRANT_API_KEY"],
+        timeout=30,
+        check_compatibility=False
+    )
     try:
-        exists = client.collection_exists(COLLECTION_NAME)
-        return exists
+        return client.collection_exists(COLLECTION_NAME)
     except Exception as e:
         st.error(f"Ошибка проверки коллекции: {e}")
         return False
 
 
-# --- Индексация документов (вызывается только по кнопке) ---
-def ensure_indexed(client, embeddings):
+# --- Индексация документов (создаёт новый клиент для записи, с retry) ---
+def ensure_indexed(embeddings):
     st.info("Начинаю индексацию Конституции...")
 
     try:
@@ -100,7 +101,7 @@ def ensure_indexed(client, embeddings):
         st.write("Загружаю текст Конституции...")
 
         loader = WebBaseLoader(
-            "http://www.constitution.ru"
+            "http://constitution.garant.ru/document/red_1/"
         )
 
         docs = loader.load()
@@ -125,19 +126,39 @@ def ensure_indexed(client, embeddings):
 
         st.write(f"Подготовлено фрагментов: {len(chunks)}")
 
-        # 3. Загрузка данных в Qdrant (передаём уже настроенный client, а не url/api_key)
+        # 3. Загрузка данных в Qdrant с retry и новым клиентом для каждой попытки
         st.write("Загружаю данные в Qdrant Cloud...")
 
-        QdrantVectorStore.from_documents(
-            documents=chunks,
-            embedding=embeddings,
-            url=st.secrets["QDRANT_URL"],
-            api_key=st.secrets["QDRANT_API_KEY"],
-            collection_name=COLLECTION_NAME
-        )
+        max_retries = 3
+        for attempt in range(max_retries):
+            try:
+                write_client = QdrantClient(
+                    url=st.secrets["QDRANT_URL"],
+                    api_key=st.secrets["QDRANT_API_KEY"],
+                    timeout=60,
+                    check_compatibility=False
+                )
 
-        st.success("Индексация успешно завершена!")
-        return True
+                vector_store = QdrantVectorStore(
+                    client=write_client,
+                    collection_name=COLLECTION_NAME,
+                    embedding=embeddings
+                )
+                vector_store.add_documents(chunks)
+
+                st.success("Индексация успешно завершена!")
+                return True
+
+            except Exception as e:
+                if attempt < max_retries - 1:
+                    st.warning(
+                        f"Попытка {attempt + 1} не удалась: {e}. "
+                        "Повтор через 5 секунд..."
+                    )
+                    time.sleep(5)
+                else:
+                    st.error(f"Ошибка при индексации после {max_retries} попыток: {e}")
+                    return False
 
     except Exception as e:
         st.error(f"Ошибка при индексации: {e}")
@@ -162,7 +183,7 @@ except Exception as e:
     st.stop()
 
 
-# --- Проверка индекса (кэшируется) ---
+# --- Проверка индекса ---
 collection_exists = check_collection()
 
 if not collection_exists:
@@ -172,8 +193,8 @@ if not collection_exists:
     )
 
     if st.button("Индексировать Конституцию"):
-        if ensure_indexed(client, embeddings):
-            st.cache_resource.clear()  # сбрасываем кэш, чтобы check_collection пересчитался
+        if ensure_indexed(embeddings):
+            st.cache_resource.clear()
             st.rerun()
         else:
             st.stop()
@@ -181,7 +202,7 @@ if not collection_exists:
     st.stop()
 
 
-# --- Создание векторного хранилища ---
+# --- Создание векторного хранилища (для поиска) ---
 vector_store = QdrantVectorStore(
     client=client,
     collection_name=COLLECTION_NAME,
